@@ -1,3 +1,3 @@
-# ScanKeeper v1.1.0
+# ScanKeeper v1.1.2
 
 Keep a running list of the values of scanned barcodes or QR codes.

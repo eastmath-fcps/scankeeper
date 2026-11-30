@@ -31,12 +31,14 @@
 
 	function dismissNotice() {
 		clearTimeout(noticeTimer);
+		$("notice").classList.remove("visible");
 		$("notice").textContent = "";
 	}
 
 	function announce(message) {
 		dismissNotice();
 		$("notice").textContent = message;
+		$("notice").classList.add("visible");
 		noticeTimer = setTimeout(dismissNotice, 4500);
 	}
 

@@ -383,8 +383,8 @@ input:focus-visible+.toggle {
 	transition: opacity .12s ease;
 }
 
-.notice:empty {
-	opacity: 0;
+.notice.visible {
+	opacity: 1;
 }
 
 .noscript {
