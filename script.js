@@ -26,17 +26,23 @@
 	let selectedCamera = null;
 	let generation = 0;
 	let cameraQueue = Promise.resolve();
+	let persistRequested = false;
+	const retryHint = "Hold the code level and steady, then tap Scan again";
+
+	function dismissNotice() {
+		clearTimeout(noticeTimer);
+		$("notice").textContent = "";
+	}
 
 	function announce(message) {
-		clearTimeout(noticeTimer);
+		dismissNotice();
 		$("notice").textContent = message;
-		$("notice").hidden = false;
-		noticeTimer = setTimeout(() => { $("notice").hidden = true; }, 4500);
+		noticeTimer = setTimeout(dismissNotice, 4500);
 	}
 
 	function showStorageState() {
 		$("storage-status").textContent = storageSaved
-			? "Saved on this device only."
+			? "Saved in this browser only. Copy or save to back it up."
 			: "Not saved on this device. Copy or save your log.";
 		$("storage-status").classList.toggle("warning", !storageSaved);
 		$("scanner-storage").hidden = storageSaved;
@@ -52,9 +58,15 @@
 		showStorageState();
 	}
 
+	function requestPersistence() {
+		if (persistRequested || typeof navigator.storage?.persist !== "function") return;
+		persistRequested = true;
+		navigator.storage.persist().catch(() => { /* Best effort only. */ });
+	}
+
 	function updateLog(persist = true) {
 		const lines = log.value.split(/\r\n|[\n\r\u2028\u2029]/).filter((line) => line.trim().length > 0);
-		values = new Set(lines);
+		values = new Set(lines.map((line) => line.trim()));
 		const count = `${lines.length} ${lines.length === 1 ? "scan" : "scans"}`;
 		$("scan-count").textContent = count;
 		$("scanner-count").textContent = count;
@@ -62,14 +74,20 @@
 		if (persist) saveLog();
 	}
 
+	function readStoredLog() {
+		const raw = localStorage.getItem(storageKey);
+		if (raw === null) return null;
+		const stored = JSON.parse(raw);
+		if (!stored || typeof stored.text !== "string") throw new Error("Invalid saved log");
+		return { text: stored.text, skipDuplicates: stored.skipDuplicates !== false };
+	}
+
 	function restoreLog() {
 		try {
-			const raw = localStorage.getItem(storageKey);
-			if (raw !== null) {
-				const stored = JSON.parse(raw);
-				if (!stored || typeof stored.text !== "string") throw new Error("Invalid saved log");
+			const stored = readStoredLog();
+			if (stored) {
 				log.value = stored.text;
-				skipDuplicates.checked = stored.skipDuplicates !== false;
+				skipDuplicates.checked = stored.skipDuplicates;
 			}
 		} catch (_) {
 			storageSaved = false;
@@ -79,8 +97,21 @@
 		showStorageState();
 	}
 
+	function syncLog() {
+		if (!storageSaved) return;
+		try {
+			const stored = readStoredLog();
+			if (!stored || (stored.text === log.value && stored.skipDuplicates === skipDuplicates.checked)) return;
+			const textChanged = stored.text !== log.value;
+			log.value = stored.text;
+			skipDuplicates.checked = stored.skipDuplicates;
+			updateLog(false);
+			if (textChanged) announce("Scan log updated from another tab.");
+		} catch (_) { /* Keep what this tab has. */ }
+	}
+
 	function oneLine(text) {
-		return text.replace(/\\/g, "\\\\").replace(/\r/g, "\\r").replace(/\n/g, "\\n")
+		return text.replace(/\r/g, "\\r").replace(/\n/g, "\\n")
 			.replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 	}
 
@@ -90,21 +121,31 @@
 		$("scan-feedback").dataset.kind = kind;
 	}
 
+	function scanResult(label, value, kind, summary) {
+		feedback(label, value, kind);
+		if (!scannerDialog.open) announce(summary);
+	}
+
+	function shorten(value) {
+		return value.length > 60 ? `${value.slice(0, 57)}…` : value;
+	}
+
 	function acceptScan(decodedText) {
 		if (typeof decodedText !== "string" || !decodedText.trim()) {
-			feedback("No readable value found", "Hold steady and tap Scan again", "warning");
+			scanResult("No readable value found", retryHint, "warning", "The last scan had no readable value. Nothing was added.");
 			return;
 		}
 		const value = oneLine(decodedText);
-		if (skipDuplicates.checked && values.has(value)) {
-			feedback("Already in your log · skipped", value, "duplicate");
+		if (skipDuplicates.checked && values.has(value.trim())) {
+			scanResult("Already in your log · skipped", value, "duplicate", `Already in your log, skipped: ${shorten(value)}`);
 			return;
 		}
 		const separator = log.value && !/[\n\r\u2028\u2029]$/.test(log.value) ? "\n" : "";
 		log.value += separator + value + "\n";
 		updateLog();
 		log.scrollTop = log.scrollHeight;
-		feedback("Added to your log", value, "success");
+		scanResult("Added to your log", value, "success", `Added to your log: ${shorten(value)}`);
+		requestPersistence();
 		try { navigator.vibrate?.(60); } catch (_) { /* No haptic support. */ }
 	}
 
@@ -192,6 +233,14 @@
 		queueCamera(async () => {
 			if (!current(token)) return;
 			let stream;
+			const constraints = (camera) => ({
+				audio: false,
+				video: {
+					...(camera ? { deviceId: { exact: camera } } : { facingMode: { ideal: "environment" } }),
+					width: { ideal: 1920 },
+					height: { ideal: 1440 }
+				}
+			});
 			try {
 				if (!window.isSecureContext) {
 					showCameraMessage("Camera scanning requires HTTPS. Open the secure GitHub Pages address, or use localhost for testing.");
@@ -205,14 +254,13 @@
 					showCameraMessage("The scanner couldn’t load. Refresh the page and try again.");
 					return;
 				}
-				stream = await navigator.mediaDevices.getUserMedia({
-					audio: false,
-					video: {
-						...(selectedCamera ? { deviceId: { exact: selectedCamera } } : { facingMode: { ideal: "environment" } }),
-						width: { ideal: 1920 },
-						height: { ideal: 1440 }
-					}
-				});
+				try {
+					stream = await navigator.mediaDevices.getUserMedia(constraints(selectedCamera));
+				} catch (error) {
+					if (!selectedCamera || !current(token) || !/Overconstrained|NotFound/i.test(error?.name || "")) throw error;
+					selectedCamera = null;
+					stream = await navigator.mediaDevices.getUserMedia(constraints(null));
+				}
 				if (!current(token)) { stream.getTracks().forEach((track) => track.stop()); return; }
 				cameraStream = stream;
 				preview.srcObject = stream;
@@ -244,10 +292,24 @@
 		});
 	}
 
+	async function decodeImage(file) {
+		const created = [];
+		const createObjectURL = URL.createObjectURL;
+		URL.createObjectURL = function (object) {
+			const url = createObjectURL.call(URL, object);
+			if (object === file) created.push(url);
+			return url;
+		};
+		try {
+			return await decoder.scanFile(file, false);
+		} finally {
+			URL.createObjectURL = createObjectURL;
+			for (const url of created) URL.revokeObjectURL(url);
+		}
+	}
+
 	async function captureScan() {
 		if (!current(generation) || !frameReady() || captureBusy || torchBusy) return;
-		const token = generation;
-		const stream = cameraStream;
 		captureBusy = true;
 		updateCameraControls();
 		feedback("Analyzing captured image…", "One moment…", "ready");
@@ -260,17 +322,14 @@
 			context.drawImage(preview, 0, 0, snapshot.width, snapshot.height);
 			snapshot.hidden = false;
 			const blob = await new Promise((resolve, reject) => snapshot.toBlob(
-				(image) => image ? resolve(image) : reject(new Error("Could not capture image")), "image/png"));
-			if (!current(token) || cameraStream !== stream) return;
+				(image) => image ? resolve(image) : reject(new Error("Could not capture image")), "image/jpeg", .95));
 			decoder ||= new Html5Qrcode("reader", { verbose: false });
 			decoding = true;
-			const text = await decoder.scanFile(new File([blob], "scan.png", { type: "image/png" }), false);
-			if (current(token) && cameraStream === stream) acceptScan(text);
+			acceptScan(await decodeImage(new File([blob], "scan.jpg", { type: "image/jpeg" })));
 		} catch (_) {
-			if (current(token) && cameraStream === stream) {
-				feedback(decoding ? "No barcode found · nothing added" : "Couldn’t capture image · nothing added",
-					"Hold steady and tap Scan again", "warning");
-			}
+			scanResult(decoding ? "No barcode found · nothing added" : "Couldn’t capture image · nothing added",
+				retryHint, "warning",
+				decoding ? "The last scan found no barcode. Nothing was added." : "Couldn’t capture the last scan. Nothing was added.");
 		} finally {
 			try { decoder?.clear(); } catch (_) { /* The next scan can recreate the canvas. */ }
 			snapshot.hidden = true;
@@ -292,8 +351,12 @@
 	}
 
 	$("scan-button").addEventListener("click", () => {
+		if (typeof scannerDialog.showModal !== "function") {
+			announce("This browser is too old to open the scanner. Update it, or type tags into the log.");
+			return;
+		}
 		log.blur();
-		$("notice").hidden = true;
+		dismissNotice();
 		feedback("Ready when you are", "Line up a code, then tap Scan", "ready");
 		scannerDialog.showModal();
 		startCamera();
@@ -376,16 +439,20 @@
 		announce("Text file ready. Check your browser’s downloads.");
 	});
 
+	function clearLog() {
+		log.value = "";
+		updateLog();
+		announce("Scan log cleared.");
+	}
 	$("clear-button").addEventListener("click", () => {
-		$("notice").hidden = true;
-		clearDialog.showModal();
+		dismissNotice();
+		if (typeof clearDialog.showModal === "function") clearDialog.showModal();
+		else if (window.confirm("Clear your scan log? This removes all scans from this device.")) clearLog();
 	});
 	$("cancel-clear").addEventListener("click", () => clearDialog.close());
 	$("confirm-clear").addEventListener("click", () => {
-		log.value = "";
-		updateLog();
 		clearDialog.close();
-		announce("Scan log cleared.");
+		clearLog();
 	});
 
 	document.addEventListener("visibilitychange", () => {
@@ -393,6 +460,12 @@
 	});
 	window.addEventListener("pagehide", () => {
 		closeScanner();
+	});
+	window.addEventListener("storage", (event) => {
+		if (event.key === storageKey) syncLog();
+	});
+	window.addEventListener("pageshow", (event) => {
+		if (event.persisted) syncLog(); // Restored from the back/forward cache.
 	});
 	window.addEventListener("beforeunload", (event) => {
 		if (!storageSaved && log.value) { event.preventDefault(); event.returnValue = ""; }

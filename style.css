@@ -367,7 +367,7 @@ input:focus-visible+.toggle {
 
 .notice {
 	position: absolute;
-	bottom: calc(32px + env(safe-area-inset-bottom));
+	top: max(12px, env(safe-area-inset-top));
 	left: 18px;
 	right: 18px;
 	background: var(--accent-surface);
@@ -380,6 +380,11 @@ input:focus-visible+.toggle {
 	box-shadow: 0 4px 28px #0005;
 	z-index: 2;
 	pointer-events: none;
+	transition: opacity .12s ease;
+}
+
+.notice:empty {
+	opacity: 0;
 }
 
 .noscript {
@@ -700,102 +705,6 @@ select:disabled {
 	}
 }
 
-@media (max-height: 600px) {
-	.app {
-		padding-top: max(12px, env(safe-area-inset-top));
-		padding-bottom: max(8px, env(safe-area-inset-bottom));
-		gap: 9px;
-	}
-
-	.app-header {
-		padding-bottom: 3px;
-	}
-
-	.brand-icon {
-		width: 38px;
-		height: 38px;
-		border-radius: 11px;
-	}
-
-	h1 {
-		font-size: 22px;
-	}
-
-	.brand p {
-		display: none;
-	}
-
-	.log-heading {
-		padding: 10px 14px;
-	}
-
-	.log-options {
-		padding-top: 2px;
-		padding-bottom: 2px;
-	}
-
-	.primary {
-		min-height: 48px;
-	}
-
-	.scanner-shell {
-		gap: 8px;
-		padding-top: max(10px, env(safe-area-inset-top));
-		padding-bottom: max(10px, env(safe-area-inset-bottom));
-	}
-
-	.eyebrow {
-		display: none;
-	}
-
-	.scanner-header h2 {
-		font-size: 20px;
-	}
-
-	.scan-feedback {
-		padding: 8px 12px;
-	}
-
-	.scan-feedback p {
-		margin-top: 3px;
-	}
-}
-
-@media (max-height: 420px) {
-	.app-header {
-		display: none;
-	}
-
-	.app {
-		gap: 6px;
-	}
-
-	.log-heading {
-		padding: 6px 12px;
-	}
-
-	.log-options {
-		padding-top: 0;
-		padding-bottom: 0;
-	}
-
-	#log-hint {
-		display: none;
-	}
-
-	.log-options {
-		justify-content: flex-end;
-	}
-
-	.utilities button {
-		min-height: 44px;
-	}
-
-	.storage-status {
-		margin: 0;
-	}
-}
-
 @media (orientation: landscape) and (max-height: 550px) {
 	.scanner-shell {
 		max-width: 1100px;
@@ -814,12 +723,26 @@ select:disabled {
 	.scanner-header,
 	.camera-tools,
 	.scan-feedback,
+	.scanner-storage,
 	.scanner-actions {
 		grid-column: 2;
 	}
 
+	.scanner-header {
+		grid-row: 1;
+	}
+
+	.camera-tools {
+		grid-row: 2;
+	}
+
 	.scan-feedback {
+		grid-row: 3;
 		align-self: end;
+	}
+
+	.scanner-actions {
+		grid-row: 4;
 	}
 
 	.scanner-hint {
@@ -827,10 +750,9 @@ select:disabled {
 	}
 
 	.scanner-storage {
-		position: absolute;
-		bottom: 70px;
-		left: 54%;
-		right: 18px;
+		grid-row: 3;
+		align-self: start;
+		text-align: left;
 	}
 }
 
@@ -853,6 +775,7 @@ select:disabled {
 .compact-viewport .brand-icon {
 	width: 38px;
 	height: 38px;
+	border-radius: 11px;
 }
 
 .compact-viewport h1 {
@@ -874,6 +797,28 @@ select:disabled {
 
 .compact-viewport .primary {
 	min-height: 48px;
+}
+
+.compact-viewport .scanner-shell {
+	row-gap: 8px;
+	padding-top: max(10px, env(safe-area-inset-top));
+	padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.compact-viewport .eyebrow {
+	display: none;
+}
+
+.compact-viewport .scanner-header h2 {
+	font-size: 20px;
+}
+
+.compact-viewport .scan-feedback {
+	padding: 8px 12px;
+}
+
+.compact-viewport .scan-feedback p {
+	margin-top: 3px;
 }
 
 .short-viewport .app-header {

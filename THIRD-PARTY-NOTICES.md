@@ -8,4 +8,4 @@
 - License: **Apache License 2.0**, reproduced in `vendor/LICENSE.html5-qrcode.txt`.
 - Copyright: Minhaz and html5-qrcode contributors, as identified by the upstream project.
 
-The distribution incorporates ZXing-derived decoding code. ZXing is also licensed under Apache 2.0; existing upstream notices within the distribution are retained. ZXing project: <https://github.com/zxing-js/library>.
+The distribution incorporates ZXing-derived decoding code. ZXing is also licensed under Apache 2.0. The minified file carries no embedded license notices of its own; the Apache 2.0 text in `vendor/LICENSE.html5-qrcode.txt` covers it. ZXing project: <https://github.com/zxing-js/library>.

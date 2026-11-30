@@ -3,6 +3,7 @@
 
 <head>
 	<meta charset="utf-8">
+	<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob: mediastream:; base-uri 'none'; form-action 'none'">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 	<meta name="theme-color" content="#0f172a">
 	<meta name="color-scheme" content="dark">
@@ -79,8 +80,11 @@
 		<button id="scan-button" class="primary scan-button" type="button"><svg class="icon" aria-hidden="true">
 				<use href="#i-scan" />
 			</svg>Scan a code</button>
-		<p id="storage-status" class="storage-status" role="status">Saved on this device only.</p>
-		<div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+		<p id="storage-status" class="storage-status" role="status">
+			Saved in this browser only. Copy or save to back it up.
+		</p>
+		<div id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true">
+		</div>
 		<noscript>
 			<p class="noscript">Enable JavaScript to scan and save tags.</p>
 		</noscript>
@@ -114,7 +118,7 @@
 					<p id="camera-message-text">Starting camera…</p><button id="retry-camera" type="button" hidden>Try again</button>
 				</div>
 			</div>
-			<p id="scanner-hint" class="scanner-hint">Keep one whole code in view, hold steady, then tap Scan.</p>
+			<p id="scanner-hint" class="scanner-hint">Keep one whole code in view, level and steady, then tap Scan.</p>
 			<div id="scan-feedback" class="scan-feedback" role="status" aria-live="polite" aria-atomic="true">
 				<div class="feedback-top"><span id="feedback-label">Ready when you are</span><span id="scanner-count">0 scans</span></div>
 				<p id="last-scan">Line up a code, then tap Scan</p>
