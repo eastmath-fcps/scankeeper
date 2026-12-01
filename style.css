@@ -380,6 +380,7 @@ input:focus-visible+.toggle {
 	box-shadow: 0 4px 28px #0005;
 	z-index: 2;
 	pointer-events: none;
+	opacity: 0;
 	transition: opacity .12s ease;
 }
 
